@@ -1,0 +1,14 @@
+{
+    "name": "BeginnerTutorial",
+    "version": "1.0.0",
+    "description": "LUA project: BeginnerTutorial - Step-by-step LUA programming tutorial",
+    "main_file": "01_hello_world.lua",
+    "created_date": "2024-01-01T00:00:00.000000",
+    "lua_version": "LIDE",
+    "dependencies": [],
+    "settings": {
+        "auto_save": true,
+        "show_line_numbers": true,
+        "tab_size": 4
+    }
+} 

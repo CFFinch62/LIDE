@@ -1,0 +1,14 @@
+{
+    "name": "HelloWorld",
+    "version": "1.0.0",
+    "description": "LUA project: HelloWorld",
+    "main_file": "src/main.lua",
+    "created_date": "2025-05-26T01:22:57.368384",
+    "lua_version": "5.4",
+    "dependencies": [],
+    "settings": {
+        "auto_save": true,
+        "show_line_numbers": true,
+        "tab_size": 4
+    }
+}
