@@ -5,6 +5,7 @@ This module handles the execution of Lua code and manages input/output operation
 """
 
 import os
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -26,6 +27,27 @@ class LuaInterpreter:
         self._output_queue = queue.Queue()
         self._error_queue = queue.Queue()
         self._is_running = False
+        self.lua_command = self._detect_lua_command()
+
+    def _detect_lua_command(self):
+        """Locate a usable Lua interpreter executable."""
+        for candidate in ('lua', 'lua5.4', 'lua5.3', 'lua5.2'):
+            resolved = shutil.which(candidate)
+            if resolved:
+                return resolved
+        return None
+
+    def _get_lua_command(self):
+        """Return the configured Lua command or raise an informative error."""
+        if self.lua_command is None:
+            self.lua_command = self._detect_lua_command()
+
+        if self.lua_command is None:
+            raise RuntimeError(
+                "Lua interpreter not found. Install Lua and make sure it is on your PATH."
+            )
+
+        return self.lua_command
     
     def _read_output(self, stream, queue_obj):
         """Read output from a stream and put it in a queue."""
@@ -53,13 +75,81 @@ class LuaInterpreter:
             except Exception as e:
                 self.output_func(f"Error in output monitoring: {str(e)}")
     
+    def _run_lua_process(self, target, error_context):
+        """
+        Run the Lua interpreter against a script path and stream its output.
+
+        Args:
+            target (str): Path to the Lua script to execute (temporary or user file)
+            error_context (str): Description used in error messages (e.g. "code" or "file")
+
+        Returns:
+            bool: True if execution was successful, False otherwise
+        """
+        try:
+            self._is_running = True
+            self.process = subprocess.Popen(
+                [self._get_lua_command(), target],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                stdin=subprocess.PIPE,
+                cwd=self.cwd
+            )
+
+            # Set up threads to read output and errors
+            output_thread = threading.Thread(
+                target=self._read_output,
+                args=(self.process.stdout, self._output_queue)
+            )
+            error_thread = threading.Thread(
+                target=self._read_output,
+                args=(self.process.stderr, self._error_queue)
+            )
+            monitor_thread = threading.Thread(
+                target=self._monitor_output
+            )
+
+            # Start the threads
+            output_thread.daemon = True
+            error_thread.daemon = True
+            monitor_thread.daemon = True
+            output_thread.start()
+            error_thread.start()
+            monitor_thread.start()
+
+            # Wait for the process to complete
+            return_code = self.process.wait()
+            self._is_running = False
+
+            # Wait for threads to finish
+            output_thread.join(timeout=1)
+            error_thread.join(timeout=1)
+            monitor_thread.join(timeout=1)
+
+            # Check for any remaining output
+            while not self._output_queue.empty():
+                line = self._output_queue.get_nowait()
+                self.output_func(line.rstrip())
+
+            while not self._error_queue.empty():
+                line = self._error_queue.get_nowait()
+                self.output_func(f"Error: {line.rstrip()}")
+
+            return return_code == 0
+
+        except Exception as e:
+            self.output_func(f"Error executing Lua {error_context}: {str(e)}")
+            return False
+        finally:
+            self._is_running = False
+
     def run_code(self, code):
         """
         Run the provided Lua code.
-        
+
         Args:
             code (str): Lua code to execute
-            
+
         Returns:
             bool: True if execution was successful, False otherwise
         """
@@ -67,137 +157,26 @@ class LuaInterpreter:
         with tempfile.NamedTemporaryFile(suffix='.lua', mode='w', delete=False) as f:
             temp_filename = f.name
             f.write(code)
-        
+
         try:
-            # Run the Lua interpreter with the temporary file
-            self._is_running = True
-            self.process = subprocess.Popen(
-                ['lua', temp_filename],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                stdin=subprocess.PIPE,
-                cwd=self.cwd
-            )
-            
-            # Set up threads to read output and errors
-            output_thread = threading.Thread(
-                target=self._read_output, 
-                args=(self.process.stdout, self._output_queue)
-            )
-            error_thread = threading.Thread(
-                target=self._read_output, 
-                args=(self.process.stderr, self._error_queue)
-            )
-            monitor_thread = threading.Thread(
-                target=self._monitor_output
-            )
-            
-            # Start the threads
-            output_thread.daemon = True
-            error_thread.daemon = True
-            monitor_thread.daemon = True
-            output_thread.start()
-            error_thread.start()
-            monitor_thread.start()
-            
-            # Wait for the process to complete
-            return_code = self.process.wait()
-            self._is_running = False
-            
-            # Wait for threads to finish
-            output_thread.join(timeout=1)
-            error_thread.join(timeout=1)
-            monitor_thread.join(timeout=1)
-            
-            # Check for any remaining output
-            while not self._output_queue.empty():
-                line = self._output_queue.get_nowait()
-                self.output_func(line.rstrip())
-                
-            while not self._error_queue.empty():
-                line = self._error_queue.get_nowait()
-                self.output_func(f"Error: {line.rstrip()}")
-            
-            return return_code == 0
-            
-        except Exception as e:
-            self.output_func(f"Error executing Lua code: {str(e)}")
-            return False
+            return self._run_lua_process(temp_filename, "code")
         finally:
-            self._is_running = False
-            # Clean up the temporary file
             try:
                 os.unlink(temp_filename)
             except:
                 pass
-    
+
     def run_file(self, file_path):
         """
         Run a Lua file directly.
-        
+
         Args:
             file_path (str): Path to the Lua file
-            
+
         Returns:
             bool: True if execution was successful, False otherwise
         """
-        try:
-            # Run the Lua interpreter with the file
-            self._is_running = True
-            self.process = subprocess.Popen(
-                ['lua', file_path],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                stdin=subprocess.PIPE,
-                cwd=self.cwd
-            )
-            
-            # Set up threads to read output and errors
-            output_thread = threading.Thread(
-                target=self._read_output, 
-                args=(self.process.stdout, self._output_queue)
-            )
-            error_thread = threading.Thread(
-                target=self._read_output, 
-                args=(self.process.stderr, self._error_queue)
-            )
-            monitor_thread = threading.Thread(
-                target=self._monitor_output
-            )
-            
-            # Start the threads
-            output_thread.daemon = True
-            error_thread.daemon = True
-            monitor_thread.daemon = True
-            output_thread.start()
-            error_thread.start()
-            monitor_thread.start()
-            
-            # Wait for the process to complete
-            return_code = self.process.wait()
-            self._is_running = False
-            
-            # Wait for threads to finish
-            output_thread.join(timeout=1)
-            error_thread.join(timeout=1)
-            monitor_thread.join(timeout=1)
-            
-            # Check for any remaining output
-            while not self._output_queue.empty():
-                line = self._output_queue.get_nowait()
-                self.output_func(line.rstrip())
-                
-            while not self._error_queue.empty():
-                line = self._error_queue.get_nowait()
-                self.output_func(f"Error: {line.rstrip()}")
-            
-            return return_code == 0
-            
-        except Exception as e:
-            self.output_func(f"Error executing Lua file: {str(e)}")
-            return False
-        finally:
-            self._is_running = False
+        return self._run_lua_process(file_path, "file")
     
     def stop(self):
         """Stop the currently running Lua process if any."""

@@ -19,4 +19,7 @@ print(string.format("Current Lua version: %s", _VERSION))
 -- Wait for user input before exiting (useful for testing)
 print("\nWhat is your name?")
 s = io.read("*l")
-print("Welcome, " .. s .. "!") 
+if not s then
+    s = "friend"
+end
+print("Welcome, " .. s .. "!")

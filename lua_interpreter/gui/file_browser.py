@@ -406,8 +406,3 @@ class FileBrowserWidget(QWidget):
 
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to rename: {str(e)}")
-
-    def refresh(self):
-        """Refresh the file browser"""
-        if self.current_project_path:
-            self._populate_model(self.current_project_path)

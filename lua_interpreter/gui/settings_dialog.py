@@ -1,5 +1,6 @@
 import os
 import json
+import copy
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                            QLineEdit, QSpinBox, QPushButton, QTabWidget,
                            QWidget, QFormLayout, QComboBox, QFontComboBox,
@@ -44,11 +45,18 @@ class SettingsManager:
         try:
             if os.path.exists(self.settings_file):
                 with open(self.settings_file, 'r') as f:
-                    return json.load(f)
-            return self.default_settings
+                    loaded = json.load(f)
+                settings = copy.deepcopy(self.default_settings)
+                for section, values in loaded.items():
+                    if isinstance(values, dict) and section in settings:
+                        settings[section].update(values)
+                    else:
+                        settings[section] = values
+                return settings
+            return copy.deepcopy(self.default_settings)
         except Exception as e:
             print(f"Error loading settings: {str(e)}")
-            return self.default_settings
+            return copy.deepcopy(self.default_settings)
     
     def save_settings(self):
         """Save current settings to file"""
@@ -87,7 +95,7 @@ class SettingsManager:
     
     def reset_to_defaults(self):
         """Reset settings to default values"""
-        self.settings = self.default_settings.copy()
+        self.settings = copy.deepcopy(self.default_settings)
         self.save_settings()
 
 

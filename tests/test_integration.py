@@ -136,7 +136,7 @@ class TestLuaIntegration(unittest.TestCase):
         
         # Path to the tables.lua example
         example_path = os.path.abspath(os.path.join(
-            os.path.dirname(__file__), '..', 'examples', 'tables.lua'))
+            os.path.dirname(__file__), '..', 'projects', 'Examples', 'tables.lua'))
         
         # Ensure the file exists
         if not os.path.exists(example_path):

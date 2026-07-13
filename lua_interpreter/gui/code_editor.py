@@ -2,10 +2,9 @@
 Enhanced code editor with line numbers and search functionality for LIDE.
 """
 
-import sys
 from PyQt6.QtWidgets import (QWidget, QTextEdit, QPlainTextEdit, QVBoxLayout, QHBoxLayout,
                            QLineEdit, QPushButton, QLabel, QCheckBox, QFrame,
-                           QApplication, QMessageBox)
+                           QMessageBox)
 from PyQt6.QtCore import Qt, QRect, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QTextFormat, QTextCursor, QTextDocument, QFont, QPalette, QAction
 
@@ -612,29 +611,3 @@ class EnhancedCodeEditor(QWidget):
     def dedent_text(self):
         """Dedent selected text or current line by 4 spaces."""
         self.editor.dedent_text()
-
-
-# Test the enhanced code editor
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-
-    editor = EnhancedCodeEditor()
-    editor.setPlainText("""-- Hello World in Lua
-print("Hello, World!")
-
--- Simple loop
-for i = 1, 10 do
-    print("Number: " .. i)
-end
-
--- Function definition
-function greet(name)
-    return "Hello, " .. name .. "!"
-end
-
-print(greet("Lua"))""")
-
-    editor.show()
-    editor.resize(800, 600)
-
-    sys.exit(app.exec())

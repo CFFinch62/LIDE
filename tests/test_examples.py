@@ -20,7 +20,23 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from lua_interpreter.core.interpreter import LuaInterpreter
 
 # Global variables for multiprocessing
-EXAMPLES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'examples'))
+PROJECTS_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'projects'))
+EXAMPLES_DIRS = [
+    os.path.join(PROJECTS_ROOT, 'Examples'),
+    os.path.join(PROJECTS_ROOT, 'BeginnerTutorial'),
+]
+
+
+def discover_example_files():
+    """Discover Lua example files from the current project folders."""
+    example_files = []
+    for directory in EXAMPLES_DIRS:
+        if not os.path.isdir(directory):
+            continue
+        for filename in sorted(os.listdir(directory)):
+            if filename.endswith('.lua'):
+                example_files.append((directory, filename))
+    return example_files
 
 # Set up multiprocessing start method
 multiprocessing.set_start_method('spawn', force=True)
@@ -32,10 +48,10 @@ def run_lua_file_with_timeout(file_path):
     with open(file_path, 'r') as f:
         content = f.read()
     
-    # Replace lines containing io.read() with comments
+    # Replace input-reading lines with comments so tests do not block waiting for stdin.
     modified_lines = []
     for line in content.split('\n'):
-        if 'io.read()' in line:
+        if 'io.read' in line:
             modified_lines.append('-- ' + line + ' -- removed for testing')
         else:
             modified_lines.append(line)
@@ -65,11 +81,10 @@ def run_lua_file_with_timeout(file_path):
         if os.path.exists(temp_file_path):
             os.remove(temp_file_path)
 
-def process_example(example_filename, result_queue):
+def process_example(example_path, result_queue):
     """Process a single example file and put the result in the queue."""
     try:
-        file_path = os.path.join(EXAMPLES_DIR, example_filename)
-        success, outputs = run_lua_file_with_timeout(file_path)
+        success, outputs = run_lua_file_with_timeout(example_path)
         result_queue.put((success, outputs))
     except Exception as e:
         result_queue.put((False, [str(e)]))
@@ -88,8 +103,9 @@ class TestExamples(unittest.TestCase):
         
         self.interpreter.output_func = capture_output
         
-        # Define path to examples directory
-        self.examples_dir = EXAMPLES_DIR
+        # Define the available example directories
+        self.examples_dirs = EXAMPLES_DIRS
+        self.example_files = discover_example_files()
     
     def tearDown(self):
         """Clean up after each test."""
@@ -102,30 +118,27 @@ class TestExamples(unittest.TestCase):
                 pass
     
     def test_examples_directory_exists(self):
-        """Test that the examples directory exists."""
-        self.assertTrue(os.path.exists(self.examples_dir), 
-                       f"Examples directory not found at {self.examples_dir}")
+        """Test that at least one example directory exists."""
+        self.assertTrue(bool(self.example_files), "No example Lua files were found under the projects tree")
         
     def test_examples_are_valid_lua(self):
         """Test that all example files are valid Lua code."""
         print("Running Examples Tests...")
-        example_files = [f for f in os.listdir(self.examples_dir) if f.endswith(".lua")]
-        
+
         # Test timeout in seconds
         timeout = 5
-        
-        # We consider the examples valid even if they have minor errors at the end
-        # because those are often related to user input handling
-        
-        for example_file in example_files:
+
+        for directory, example_file in self.example_files:
             with self.subTest(file=example_file):
+                example_path = os.path.join(directory, example_file)
+
                 # Create a queue for the result
                 result_queue = Queue()
-                
+
                 # Create and start the process with module-level function
                 process = Process(
                     target=process_example,
-                    args=(example_file, result_queue)
+                    args=(example_path, result_queue)
                 )
                 process.start()
                 
@@ -165,17 +178,21 @@ class TestExamples(unittest.TestCase):
 
     def test_tables_example(self):
         """Specific test for the tables.lua example."""
-        tables_example = os.path.join(self.examples_dir, "tables.lua")
-        self.assertTrue(os.path.exists(tables_example),
-                       f"tables.lua example not found at {tables_example}")
-        
+        tables_example = None
+        for directory, filename in self.example_files:
+            if filename == "tables.lua":
+                tables_example = os.path.join(directory, filename)
+                break
+
+        self.assertIsNotNone(tables_example, "tables.lua example not found under the projects tree")
+
         # Create a queue for the result
         result_queue = Queue()
-        
+
         # Create and start the process
         process = Process(
             target=process_example,
-            args=("tables.lua", result_queue)
+            args=(tables_example, result_queue)
         )
         process.start()
         
