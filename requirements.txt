@@ -1,5 +1,6 @@
+# Runtime dependency for the LIDE GUI (lide.py / lua_interpreter.gui).
 PyQt6>=6.4.0
-pytest>=7.0.0
-pytest-qt>=4.2.0
-pylint>=2.15.0
-black>=22.10.0
+
+# Needed to build a standalone binary with build.py (see requirements-dev.txt
+# for test/lint/format-only dependencies).
+pyinstaller>=6.0.0

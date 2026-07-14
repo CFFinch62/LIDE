@@ -1,0 +1,6 @@
+# Dependencies for running the test suite and dev tooling. Not needed to
+# run or build LIDE - see requirements.txt for that.
+pytest>=7.0.0
+pytest-qt>=4.2.0
+pylint>=2.15.0
+black>=22.10.0
